@@ -11,10 +11,18 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -23,7 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 
 @Composable
-fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Unit) {
+internal fun ColumnScope.CameraScreen(vm: WorkModel, project: Project, onExit: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val executor = remember(context) { ContextCompat.getMainExecutor(context) }
@@ -38,12 +46,25 @@ fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Uni
     val exit by rememberUpdatedState(onExit)
     BackHandler { if (!capturing && !vm.busy) exit() }
     if (!granted) {
-        Text("Spor needs camera access to capture photos directly into this project.")
-        Button(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
-        TextButton(onClick = onExit) { Text("Back to project") }
+        JournalNavigation("Timeline", title = "Capture", onBack = onExit)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("Camera access", style = MaterialTheme.typography.displaySmall)
+            Text("Allow Spor to take photos for ${project.name}.", style = MaterialTheme.typography.bodyLarge)
+            Button(onClick = { request.launch(Manifest.permission.CAMERA) }, shape = MaterialTheme.shapes.medium) {
+                Text("Allow camera")
+            }
+        }
         return
     }
-    val previewView = remember(context) { PreviewView(context) }
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+        }
+    }
     DisposableEffect(owner, previewView) {
         val future = ProcessCameraProvider.getInstance(context)
         var disposed = false
@@ -74,37 +95,89 @@ fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Uni
             capture = null
         }
     }
-    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxWidth().weight(1f))
-    cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Button(
-        enabled = capture != null && !capturing && !vm.busy,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 4.dp),
-        onClick = {
-            val ic = capture ?: return@Button
-            var temporary: File? = null
-            try {
-                val staging = vm.stagingFile().also { temporary = it }
-                capturing = true
-                previewView.display?.let { ic.targetRotation = it.rotation }
-                ic.takePicture(ImageCapture.OutputFileOptions.Builder(staging).build(), executor,
-                    object : ImageCapture.OnImageSavedCallback {
-                        override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                            capturing = false
-                            vm.savePhoto(projectId, staging) { exit() }
+    Surface(
+        Modifier.fillMaxWidth().weight(1f), color = Color(0xFF101713), contentColor = Color.White
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onExit, enabled = !capturing && !vm.busy,
+                    colors = ButtonDefaults.textButtonColors(contentColor = JournalLime)
+                ) { Text("Cancel") }
+                Text(project.name, Modifier.weight(1f).padding(start = 8.dp),
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium)
+            }
+            Box(
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp)
+                    .clip(MaterialTheme.shapes.large).background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                val unavailable = cameraError
+                if (unavailable != null) {
+                    Text(unavailable, Modifier.padding(24.dp), color = Color.White)
+                } else if (capture == null) {
+                    CircularProgressIndicator(color = JournalLime)
+                }
+            }
+            val takePhoto: () -> Unit = capturePhoto@{
+                val ic = capture ?: return@capturePhoto
+                var temporary: File? = null
+                try {
+                    val staging = vm.stagingFile().also { temporary = it }
+                    capturing = true
+                    previewView.display?.let { ic.targetRotation = it.rotation }
+                    ic.takePicture(ImageCapture.OutputFileOptions.Builder(staging).build(), executor,
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                                capturing = false
+                                vm.savePhoto(project.id, staging) { exit() }
+                            }
+                            override fun onError(exception: ImageCaptureException) {
+                                staging.delete()
+                                capturing = false
+                                vm.fail(exception.message ?: "Capture failed. Please try again.")
+                            }
+                        })
+                } catch (e: Exception) {
+                    temporary?.delete()
+                    capturing = false
+                    vm.fail(e.message ?: "Could not capture photo.")
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 13.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                val saving = capturing || vm.busy
+                val ready = capture != null && !saving
+                IconButton(
+                    onClick = takePhoto,
+                    enabled = ready,
+                    modifier = Modifier.size(72.dp)
+                        .semantics { contentDescription = "Take photo" }
+                        .border(2.dp, if (ready) JournalLime else JournalMist, CircleShape)
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(Modifier.size(31.dp), color = JournalLime)
+                    } else {
+                        Box(
+                            Modifier.size(55.dp).clip(CircleShape)
+                                .background(if (ready) JournalLime else Color(0xFF63716A)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CameraGlyph(JournalGreen)
                         }
-                        override fun onError(exception: ImageCaptureException) {
-                            staging.delete()
-                            capturing = false
-                            vm.fail(exception.message ?: "Capture failed. Please try again.")
-                        }
-                    })
-            } catch (e: Exception) {
-                temporary?.delete()
-                capturing = false
-                vm.fail(e.message ?: "Could not capture photo.")
+                    }
+                }
+                Text(if (saving) "Saving…" else "Take photo",
+                    color = JournalMist, style = MaterialTheme.typography.labelLarge)
             }
         }
-    ) { Text(if (capturing || vm.busy) "Saving…" else "Take photo") }
-    TextButton(onClick = onExit, enabled = !capturing && !vm.busy,
-        modifier = Modifier.fillMaxWidth()) { Text("Back to project") }
+    }
 }
