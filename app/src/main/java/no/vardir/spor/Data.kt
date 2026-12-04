@@ -182,7 +182,7 @@ data class Checkpoint(
     val problems: String = "", val storage: String = "", val precautions: String = ""
 )
 
-@Database(entities = [Project::class, Step::class, Marker::class], version = 1, exportSchema = false)
+@Database(entities = [Project::class, Step::class, Marker::class], version = 1)
 abstract class WorkDatabase : RoomDatabase() {
     abstract fun work(): WorkDao
 }
