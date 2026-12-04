@@ -34,14 +34,17 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
                 style = MaterialTheme.typography.labelMedium)
             step.photoName?.let { name ->
                 val bitmap by produceState<android.graphics.Bitmap?>(null, name) {
-                    value = withContext(Dispatchers.IO) {
+                    val preview = withContext(Dispatchers.IO) {
                         try {
                             ImageDecoder.decodeBitmap(ImageDecoder.createSource(vm.photo(name))) { decoder, info, _ ->
                                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                                 decoder.setTargetSampleSize(maxOf(1, (maxOf(info.size.width, info.size.height) + 1279) / 1280))
                             }
-                        } catch (_: Exception) { null }
+                        } catch (_: java.io.IOException) {
+                            null
+                        }
                     }
+                    value = preview
                 }
                 val photo = bitmap
                 if (photo == null) Text("Photo loading or unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant)
