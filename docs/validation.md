@@ -18,8 +18,14 @@ Unit tests cover lifecycle transitions and marker coordinates. Android instrumen
 
 ## Debug builds for device testing
 
-Use the APK signed with the dedicated Spor Debug certificate for installs that should receive in-place updates. The application ID is `no.vardir.spor`. Keep the same signer for later builds and increase `versionCode` when publishing a new test version. The certificate SHA-256 fingerprint is `a8ad7d41d59807ab9619df0c6951ac13b6d6cec54f26d1e13c9a1a3903eb7118`.
+Install the `spor-debug` artifact from a successful **Android** workflow run on `main`. It uses the application ID `no.vardir.spor`, the workflow run number for the version code, and the same Spor Debug certificate used for the manually distributed builds. Its SHA-256 fingerprint is `a8ad7d41d59807ab9619df0c6951ac13b6d6cec54f26d1e13c9a1a3903eb7118`. Pull requests run Android checks using runner-signed APKs inside CI.
 
-The standard CI artifact uses the runner's debug key. Re-sign the verified APK for device distribution with the private `spor-debug-signing.p12` keystore and the `spor-debug` alias, then use `apksigner verify --print-certs` to check the fingerprint above. Keep the keystore outside the repository. CI does not sign with the dedicated key.
+Set up CI once from a terminal authenticated to GitHub with permission to manage secrets on `vardirhq/spor`. Use the existing private `spor-debug-signing.p12` keystore:
 
-Android rejects in-place updates from differently signed builds. If an earlier CI build contains work, keep that installation until its data can be exported or an update is available with its original signer. Uninstalling erases the app's private records.
+```sh
+base64 < spor-debug-signing.p12 | tr -d '\n' | gh secret set SPOR_DEBUG_KEYSTORE_B64 --repo vardirhq/spor
+```
+
+Keep the keystore outside the repository. The workflow signs after tests, verifies the pinned fingerprint, and publishes the APK only if both succeed. Once the secret is set and the workflow is on `main`, a push to `main` or a manual run on `main` publishes the update.
+
+Earlier `spor-debug` artifacts used individual runner keys. If an older CI build contains work, keep that installation until its data can be exported or an update with its original signer is available. Uninstalling erases the app's private records.
