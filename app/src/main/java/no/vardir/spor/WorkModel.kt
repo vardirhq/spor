@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+internal data class DraftResult(val id: String, val failure: String?)
+
 class WorkModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, WorkDatabase::class.java, "spor.db").build()
     private val dao = db.work()
@@ -21,6 +23,13 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    internal var draftResult by mutableStateOf<DraftResult?>(null)
+        private set
+
+    internal fun clearDraftResult(id: String) {
+        if (draftResult?.id == id) draftResult = null
+    }
 
     var recoveryNotice by mutableStateOf<String?>(null)
         private set
@@ -37,29 +46,52 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
     fun clearError() { error = null }
     fun fail(message: String) { error = message }
 
-    private fun write(action: suspend () -> Unit) {
+    private fun write(draftId: String? = null, action: suspend () -> Unit) {
         if (busy) return
+        if (draftId != null) clearDraftResult(draftId)
         busy = true
         viewModelScope.launch {
-            try { withContext(Dispatchers.IO) { action() } }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.message ?: "Could not save your work." }
-            finally { busy = false }
+            val failure = try {
+                withContext(Dispatchers.IO) { action() }
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: "Could not save your work."
+            } finally {
+                busy = false
+            }
+            if (draftId != null) draftResult = DraftResult(draftId, failure)
+            else if (failure != null) fail(failure)
         }
     }
 
-    fun create(name: String, description: String) = write {
-        require(name.isNotBlank())
-        dao.insertProject(Project(name = name.trim(), description = description.trim()))
+    fun create(name: String, description: String, draftId: String) = write(draftId) {
+        require(name.isNotBlank()) { "Enter a project name." }
+        dao.createProject(Project(id = draftId, name = name.trim(), description = description.trim()))
     }
-    fun note(project: String, title: String, notes: String) = write {
-        dao.append(Step(projectId = project, title = title, notes = notes))
+
+    fun editProject(id: String, name: String, description: String, draftId: String) = write(draftId) {
+        dao.editProject(id, name, description)
     }
-    fun edit(id: String, title: String, notes: String) = write { dao.editStep(id, title, notes) }
-    fun status(id: String, target: Status, checkpoint: Checkpoint? = null) = write {
-        dao.changeStatus(id, target, checkpoint)
+
+    fun note(project: String, title: String, notes: String, draftId: String) = write(draftId) {
+        dao.commitStep(Step(id = draftId, projectId = project, title = title, notes = notes))
+    }
+
+    fun edit(id: String, title: String, notes: String, draftId: String) = write(draftId) {
+        dao.editStep(id, title, notes)
+    }
+
+    fun status(id: String, target: Status) = write {
+        dao.changeStatus(id, target)
         if (target == Status.ACTIVE) reconcileCaptures()
     }
+
+    fun pause(id: String, checkpoint: Checkpoint, draftId: String) = write(draftId) {
+        dao.changeStatus(id, Status.PAUSED, checkpoint)
+    }
+
     fun review(id: String, checked: Boolean) = write { dao.markReviewed(id, checked) }
     fun marker(id: String, x: Float, y: Float) = write { dao.addMarker(id, x, y) }
 

@@ -83,7 +83,7 @@ internal class CaptureStore(private val originals: File, private val dao: WorkDa
     }
 
     private suspend fun commit(intent: File, id: String, projectId: String, original: File) {
-        dao.commitCapture(Step(
+        dao.commitStep(Step(
             id = id, projectId = projectId, photoName = original.name, capturedAt = original.lastModified()
         ))
         // A leftover intent is safe to retry. Never delete the original here.

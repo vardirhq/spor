@@ -115,15 +115,27 @@ abstract class WorkDao {
     }
 
     @Transaction
-    open suspend fun commitCapture(capture: Step) {
-        val existing = step(capture.id)
+    open suspend fun createProject(draft: Project) {
+        if (project(draft.id) == null) insertProject(draft)
+    }
+
+    @Transaction
+    open suspend fun commitStep(draft: Step) {
+        val existing = step(draft.id)
         if (existing == null) {
-            append(capture)
+            append(draft)
         } else {
-            check(existing.projectId == capture.projectId && existing.photoName == capture.photoName) {
-                "Pending capture conflicts with an existing step."
+            check(existing.projectId == draft.projectId && existing.photoName == draft.photoName) {
+                "Pending save conflicts with an existing step."
             }
         }
+    }
+
+    @Transaction
+    open suspend fun editProject(id: String, name: String, description: String) {
+        require(name.isNotBlank()) { "Enter a project name." }
+        val project = requireNotNull(project(id))
+        updateProject(project.copy(name = name.trim(), description = description.trim(), updatedAt = now()))
     }
 
     @Transaction

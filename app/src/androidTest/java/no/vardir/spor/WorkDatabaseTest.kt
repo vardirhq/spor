@@ -41,4 +41,34 @@ class WorkDatabaseTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test fun projectEditsPreserveWorkAndDraftRetriesDoNotDuplicateIt() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
+        try {
+            val dao = db.work()
+            val project = Project(name = "Repair")
+            val note = Step(projectId = project.id, notes = "Rear cable disconnected")
+            dao.createProject(project)
+            dao.commitStep(note)
+            dao.changeStatus(project.id, Status.PAUSED, Checkpoint(storage = "Fasteners in tray"))
+            dao.editProject(project.id, "  Computer repair  ", "  Rear panel  ")
+
+            // A restored form may submit again after its previous write committed.
+            dao.createProject(project)
+            dao.commitStep(note)
+
+            val updated = requireNotNull(dao.project(project.id))
+            assertEquals("Computer repair", updated.name)
+            assertEquals("Rear panel", updated.description)
+            assertEquals(project.createdAt, updated.createdAt)
+            assertEquals(Status.PAUSED.name, updated.status)
+            assertEquals("Fasteners in tray", updated.storage)
+            val timeline = dao.steps(project.id).first()
+            assertEquals(listOf(note.id), timeline.map { it.step.id })
+            assertEquals(note.notes, timeline.single().step.notes)
+        } finally {
+            db.close()
+        }
+    }
 }

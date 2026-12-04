@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -66,7 +67,7 @@ fun SporApp(vm: WorkModel = viewModel()) {
             }
             vm.recoveryNotice?.let { message ->
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(message, Modifier.weight(1f))
                         TextButton(onClick = vm::dismissRecoveryNotice) { Text("Dismiss") }
                     }
@@ -104,10 +105,11 @@ fun SporApp(vm: WorkModel = viewModel()) {
             }
         }
     }
-    if (create) EditDialog("New project", "", "", "Name", "Description", true,
-        onDismiss = { create = false }) { title, notes ->
-        vm.create(title, notes); create = false
-    }
+    if (create) EditDialog("New project", "", "", "Name", "Description", vm,
+        canSave = { name, _ -> name.isNotBlank() },
+        onDismiss = { create = false },
+        onSave = vm::create
+    )
 }
 
 @Composable
@@ -117,6 +119,7 @@ private fun ColumnScope.Timeline(vm: WorkModel, project: Project, reverse: Boole
     val entries by flow.collectAsState(initial = emptyList())
     var addNote by rememberSaveable { mutableStateOf(false) }
     var pause by rememberSaveable { mutableStateOf(false) }
+    var editProject by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     val status = Status.valueOf(project.status)
     val editable = status == Status.ACTIVE && !vm.busy
@@ -144,7 +147,9 @@ private fun ColumnScope.Timeline(vm: WorkModel, project: Project, reverse: Boole
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!reverse) {
             item {
-                if (status == Status.PAUSED || project.nextAction.isNotBlank()) CheckpointCard(project)
+                if (project.description.isNotBlank()) Text(project.description)
+                TextButton(onClick = { editProject = true }, enabled = !vm.busy) { Text("Edit project") }
+                CheckpointCard(project)
                 if (entries.isEmpty()) Text("No recorded work yet. Start with the original condition.")
             }
         }
@@ -164,74 +169,121 @@ private fun ColumnScope.Timeline(vm: WorkModel, project: Project, reverse: Boole
             }
         }
     }
-    if (addNote) EditDialog("Record work", "", "", "Title (optional)", "Notes", false,
-        onDismiss = { addNote = false }) { title, notes ->
-        vm.note(project.id, title, notes); addNote = false
-    }
+    if (editProject) EditDialog("Edit project", project.name, project.description, "Name", "Description",
+        vm, canSave = { name, _ -> name.isNotBlank() }, onDismiss = { editProject = false }
+    ) { name, description, result -> vm.editProject(project.id, name, description, result) }
+    if (addNote) EditDialog("Record work", "", "", "Title (optional)", "Notes", vm,
+        canSave = { title, notes -> title.isNotBlank() || notes.isNotBlank() }, onDismiss = { addNote = false }
+    ) { title, notes, result -> vm.note(project.id, title, notes, result) }
     val edit = entries.find { it.step.id == editId }?.step
-    if (edit != null) EditDialog("Edit step", edit.title, edit.notes, "Title", "Notes", false,
-        onDismiss = { editId = null }) { title, notes ->
-        vm.edit(edit.id, title, notes); editId = null
+    if (edit != null) EditDialog("Edit step", edit.title, edit.notes, "Title", "Notes", vm,
+        canSave = { title, notes -> edit.photoName != null || title.isNotBlank() || notes.isNotBlank() },
+        onDismiss = { editId = null }
+    ) { title, notes, result -> vm.edit(edit.id, title, notes, result) }
+    if (pause && status == Status.ACTIVE) PauseDialog(project, vm, { pause = false }) { checkpoint, draftId ->
+        vm.pause(project.id, checkpoint, draftId)
     }
-    if (pause) PauseDialog(project, { pause = false }) { checkpoint ->
-        vm.status(project.id, Status.PAUSED, checkpoint); pause = false
-    }
+    LaunchedEffect(status) { if (status != Status.ACTIVE) pause = false }
 }
 
 @Composable
 private fun CheckpointCard(project: Project) {
+    val details = listOf("Next action" to project.nextAction, "Physical state" to project.physicalState,
+        "Last action" to project.lastAction, "Problems" to project.problems,
+        "Component storage" to project.storage, "Precautions" to project.precautions
+    ).filter { (_, value) -> value.isNotBlank() }
+    if (details.isEmpty()) return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Last checkpoint", style = MaterialTheme.typography.titleMedium)
-            listOf("Next action" to project.nextAction, "Physical state" to project.physicalState,
-                "Last action" to project.lastAction, "Problems" to project.problems,
-                "Component storage" to project.storage, "Precautions" to project.precautions)
-                .filter { it.second.isNotBlank() }.forEach { (label, value) ->
-                    Text(label, style = MaterialTheme.typography.labelMedium)
-                    Text(value)
-                }
+            details.forEach { (label, value) ->
+                Text(label, style = MaterialTheme.typography.labelMedium)
+                Text(value)
+            }
         }
     }
 }
 
 @Composable
-private fun EditDialog(title: String, initialTitle: String, initialNotes: String,
-                       titleLabel: String, notesLabel: String, requireTitle: Boolean,
-                       onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun EditDialog(
+    title: String,
+    initialTitle: String,
+    initialNotes: String,
+    titleLabel: String,
+    notesLabel: String,
+    vm: WorkModel,
+    canSave: (String, String) -> Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit
+) {
     var name by rememberSaveable { mutableStateOf(initialTitle) }
     var notes by rememberSaveable { mutableStateOf(initialNotes) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text(titleLabel) })
-            OutlinedTextField(notes, { notes = it }, label = { Text(notesLabel) }, minLines = 3)
-        }
-    }, confirmButton = {
-        TextButton(onClick = { onSave(name, notes) },
-            enabled = if (requireTitle) name.isNotBlank() else name.isNotBlank() || notes.isNotBlank()) { Text("Save") }
-    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    SaveDialog(title, "Save", vm, canSave(name, notes), onDismiss,
+        submit = { result -> onSave(name, notes, result) }
+    ) {
+        OutlinedTextField(name, { name = it }, label = { Text(titleLabel) }, enabled = !vm.busy)
+        OutlinedTextField(notes, { notes = it }, label = { Text(notesLabel) }, minLines = 3, enabled = !vm.busy)
+    }
 }
 
 @Composable
-private fun PauseDialog(project: Project, onDismiss: () -> Unit, onSave: (Checkpoint) -> Unit) {
+private fun PauseDialog(
+    project: Project,
+    vm: WorkModel,
+    onDismiss: () -> Unit,
+    onSave: (Checkpoint, String) -> Unit
+) {
     var state by rememberSaveable { mutableStateOf(project.physicalState) }
     var last by rememberSaveable { mutableStateOf(project.lastAction) }
     var next by rememberSaveable { mutableStateOf(project.nextAction) }
     var problems by rememberSaveable { mutableStateOf(project.problems) }
     var storage by rememberSaveable { mutableStateOf(project.storage) }
     var precautions by rememberSaveable { mutableStateOf(project.precautions) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Leave a checkpoint") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("What will you need to know when you return?")
-            OutlinedTextField(next, { next = it }, label = { Text("Next action") })
-            OutlinedTextField(state, { state = it }, label = { Text("Physical state") })
-            OutlinedTextField(last, { last = it }, label = { Text("Last completed action") })
-            OutlinedTextField(problems, { problems = it }, label = { Text("Outstanding problems") })
-            OutlinedTextField(storage, { storage = it }, label = { Text("Component storage") })
-            OutlinedTextField(precautions, { precautions = it }, label = { Text("Precautions") })
-        }
-    }, confirmButton = {
-        TextButton(onClick = { onSave(Checkpoint(state, last, next, problems, storage, precautions)) }) {
-            Text("Save and pause")
-        }
-    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    SaveDialog("Leave a checkpoint", "Save and pause", vm, true, onDismiss,
+        submit = { result -> onSave(Checkpoint(state, last, next, problems, storage, precautions), result) }
+    ) {
+        Text("What will you need to know when you return?")
+        OutlinedTextField(next, { next = it }, label = { Text("Next action") }, enabled = !vm.busy)
+        OutlinedTextField(state, { state = it }, label = { Text("Physical state") }, enabled = !vm.busy)
+        OutlinedTextField(last, { last = it }, label = { Text("Last completed action") }, enabled = !vm.busy)
+        OutlinedTextField(problems, { problems = it }, label = { Text("Outstanding problems") }, enabled = !vm.busy)
+        OutlinedTextField(storage, { storage = it }, label = { Text("Component storage") }, enabled = !vm.busy)
+        OutlinedTextField(precautions, { precautions = it }, label = { Text("Precautions") }, enabled = !vm.busy)
+    }
+}
+
+@Composable
+private fun SaveDialog(
+    title: String,
+    saveLabel: String,
+    vm: WorkModel,
+    valid: Boolean,
+    onDismiss: () -> Unit,
+    submit: (String) -> Unit,
+    fields: @Composable ColumnScope.() -> Unit
+) {
+    val draftId = rememberSaveable { newId() }
+    val result = vm.draftResult?.takeIf { it.id == draftId }
+    val close = {
+        vm.clearDraftResult(draftId)
+        onDismiss()
+    }
+    val saved = result != null && result.failure == null
+    LaunchedEffect(saved) { if (saved) close() }
+    AlertDialog(
+        onDismissRequest = { if (!vm.busy) close() },
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                result?.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                fields()
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid && !vm.busy && !saved,
+                onClick = { submit(draftId) }
+            ) { Text(if (vm.busy) "Saving…" else saveLabel) }
+        },
+        dismissButton = { TextButton(enabled = !vm.busy, onClick = close) { Text("Cancel") } }
+    )
 }

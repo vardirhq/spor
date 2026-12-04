@@ -7,7 +7,7 @@ Product contract, data relationships, storage invariants, archive format, accept
 Create/list projects, open timeline, capture and persist an original JPEG, add notes, pause with checkpoint, reopen after process death, resume, reverse review and mark reviewed. Implement real screens rather than placeholder navigation. Add a small non-destructive marker capability. Verify on a device with a computer disassembly.
 
 ## 2. MVP completion
-Complete project lifecycle and management, multiple photos per step, basic annotations (marker/arrow/shape), step editing and ordering, robust recovery and missing-media UI, archive codec and round-trip/hostile input tests, import/export SAF UI, accessibility and workshop usability. Close all MVP gaps before release.
+Complete project lifecycle and management, multiple photos per step, basic annotations (marker/arrow/shape), step editing and ordering, robust recovery and missing-media UI, archive codec and round-trip/hostile input tests, import/export SAF UI, accessibility and workshop usability. Close all MVP gaps before release. Project name and description editing, resumable text saves, interrupted JPEG recovery and explicit missing-photo states are implemented. Physical workshop validation remains open.
 
 ## 3. Workbench tools
 Lightweight component tracking and storage labels, visual comparison and alignment, reusable procedures, HTML/PDF reports. Prioritize based on actual physical work, not feature count.
