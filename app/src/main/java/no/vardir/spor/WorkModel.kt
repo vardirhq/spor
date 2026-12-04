@@ -15,7 +15,7 @@ internal data class DraftResult(val id: String, val failure: String?)
 
 class WorkModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, WorkDatabase::class.java, "spor.db")
-        .addMigrations(MARKER_NOTES_MIGRATION)
+        .addMigrations(MARKER_NOTES_MIGRATION, PARTS_NOTE_MIGRATION)
         .build()
     private val dao = db.work()
     private val captures = CaptureStore(File(app.filesDir, "originals"), dao)
@@ -81,8 +81,8 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
         dao.commitStep(Step(id = draftId, projectId = project, title = title, notes = notes))
     }
 
-    fun edit(id: String, title: String, notes: String, draftId: String) = write(draftId) {
-        dao.editStep(id, title, notes)
+    fun edit(id: String, title: String, notes: String, partsNote: String, draftId: String) = write(draftId) {
+        dao.editStep(id, title, notes, partsNote)
     }
 
     fun status(id: String, target: Status) = write {

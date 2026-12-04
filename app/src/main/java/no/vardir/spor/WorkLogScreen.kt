@@ -127,10 +127,7 @@ internal fun ColumnScope.WorkLogScreen(
         canSave = { title, notes -> title.isNotBlank() || notes.isNotBlank() }, onDismiss = { addNote = false }
     ) { title, notes, result -> vm.note(project.id, title, notes, result) }
     val edit = recorded.find { it.step.id == editId }?.step
-    if (edit != null) EditDialog("Edit step", edit.title, edit.notes, "Title", "Notes", vm,
-        canSave = { title, notes -> edit.photoName != null || title.isNotBlank() || notes.isNotBlank() },
-        onDismiss = { editId = null }
-    ) { title, notes, result -> vm.edit(edit.id, title, notes, result) }
+    if (edit != null) EditStepDialog(edit, vm) { editId = null }
     if (pause && active) PauseDialog(project, vm, { pause = false }) { checkpoint, draftId ->
         vm.pause(project.id, checkpoint, draftId)
     }

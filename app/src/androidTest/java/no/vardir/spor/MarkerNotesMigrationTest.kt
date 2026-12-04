@@ -56,7 +56,7 @@ class MarkerNotesMigrationTest {
 
     private suspend fun withDatabase(name: String, test: suspend (WorkDatabase) -> Unit) {
         val db = Room.databaseBuilder(instrumentation.targetContext, WorkDatabase::class.java, name)
-            .addMigrations(MARKER_NOTES_MIGRATION).build()
+            .addMigrations(MARKER_NOTES_MIGRATION, PARTS_NOTE_MIGRATION).build()
         try {
             test(db)
         } finally {

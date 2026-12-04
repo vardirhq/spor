@@ -11,8 +11,9 @@ android {
         applicationId = "no.vardir.spor"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2-dev"
+        val ciBuild = providers.environmentVariable("SPOR_CI_BUILD_NUMBER").orNull?.toInt()
+        versionCode = ciBuild ?: 4
+        versionName = ciBuild?.let { "0.1.3-dev.$it" } ?: "0.1.3-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")

@@ -2,11 +2,15 @@ package no.vardir.spor
 
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +25,7 @@ class WorkshopUiTest {
     @Test fun logsWorkAndFindsTheCheckpointFromProjects() {
         val project = "ThinkPad keyboard"
         val notes = "The ribbon cable is under the black retaining clip."
+        val parts = "3 short screws in the blue cup"
         val checkpoint = "Reconnect the keyboard ribbon."
 
         click("New project")
@@ -33,8 +38,18 @@ class WorkshopUiTest {
         field(1, notes)
         click("Save")
         await(notes)
+        compose.onNodeWithText("Parts").assertDoesNotExist()
+        compose.onNodeWithText("Edit step").performScrollTo().performClick()
+        await("Parts note (optional)")
+        field(2, parts)
+        click("Save")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Parts note (optional)").fetchSemanticsNodes().isEmpty()
+        }
+        await(parts)
         screenshot("timeline")
 
+        compose.onNodeWithTag("work-log").performScrollToNode(hasText("Pause"))
         click("Pause")
         field(0, checkpoint)
         click("Save and pause")
@@ -49,7 +64,8 @@ class WorkshopUiTest {
         await("Capture photo")
         click("Reverse review")
         await("0 of 1 reviewed")
-        click("Restoration step reviewed")
+        await(parts)
+        compose.onNodeWithText("Restoration step reviewed").performScrollTo().performClick()
         await("1 of 1 reviewed")
         compose.onNodeWithText("Restoration step reviewed").assertIsOn()
         screenshot("review")

@@ -135,6 +135,14 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
                     }
                 }
                 if (step.notes.isNotBlank()) Text(step.notes, style = MaterialTheme.typography.bodyLarge)
+                if (step.partsNote.isNotBlank()) {
+                    Surface(color = scheme.surfaceContainerLow, shape = MaterialTheme.shapes.small) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Text("Parts", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                            Text(step.partsNote, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 if (reverse) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)

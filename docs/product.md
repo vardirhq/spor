@@ -8,7 +8,7 @@ Repair technicians and home users disassembling computers, electronics, furnitur
 
 ## Product contract
 - Project: name, description, optional cover, created/modified times, active/paused/completed/archived status, timeline, observations, components and outstanding work.
-- Timeline: stable steps with timestamps, title, notes, warnings, one or more original photos and associations to components. Eventually insert, reorder, duplicate and edit without unnecessary loss of history. Original condition is the first explicit step.
+- Timeline: stable steps with timestamps, title, notes, an optional plain-text parts note, warnings, one or more original photos and associations to components. Eventually insert, reorder, duplicate and edit without unnecessary loss of history. Original condition is the first explicit step.
 - Capture: project-bound camera, immediate durable save, minimal mandatory text, visible success/error, large targets and no unrelated gallery clutter.
 - Annotation: separate normalized geometry for arrows, rectangles, circles, numbered markers, labels, highlights and freehand strokes; original image bytes unchanged. After placing numbered markers, add optional notes to individual numbers. Show these notes alongside their photos in reverse review.
 - Pause/resume: record physical state, last completed action, next action, issues, component locations and precautions; show checkpoint when reopening.

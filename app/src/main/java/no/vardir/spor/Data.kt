@@ -48,7 +48,8 @@ data class Step(
     val title: String = "",
     val notes: String = "",
     val photoName: String? = null,
-    val reviewed: Boolean = false
+    val reviewed: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val partsNote: String = ""
 )
 
 @Entity(
@@ -148,9 +149,9 @@ abstract class WorkDao {
     }
 
     @Transaction
-    open suspend fun editStep(id: String, title: String, notes: String) {
+    open suspend fun editStep(id: String, title: String, notes: String, partsNote: String) {
         val step = requireNotNull(step(id))
-        updateStep(step.copy(title = title, notes = notes))
+        updateStep(step.copy(title = title, notes = notes, partsNote = partsNote.trim()))
         touch(step.projectId, now())
     }
 
@@ -205,7 +206,13 @@ internal val MARKER_NOTES_MIGRATION = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [Project::class, Step::class, Marker::class], version = 2)
+internal val PARTS_NOTE_MIGRATION = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Step ADD COLUMN partsNote TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+@Database(entities = [Project::class, Step::class, Marker::class], version = 3)
 abstract class WorkDatabase : RoomDatabase() {
     abstract fun work(): WorkDao
 }
