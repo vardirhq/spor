@@ -33,7 +33,8 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
             Text(DateFormat.getDateTimeInstance().format(Date(step.capturedAt)),
                 style = MaterialTheme.typography.labelMedium)
             step.photoName?.let { name ->
-                val bitmap by produceState<android.graphics.Bitmap?>(null, name) {
+                var bitmap by remember(name) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                LaunchedEffect(vm, name) {
                     val preview = withContext(Dispatchers.IO) {
                         try {
                             ImageDecoder.decodeBitmap(ImageDecoder.createSource(vm.photo(name))) { decoder, info, _ ->
@@ -44,7 +45,7 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
                             null
                         }
                     }
-                    value = preview
+                    bitmap = preview
                 }
                 val photo = bitmap
                 if (photo == null) Text("Photo loading or unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant)
