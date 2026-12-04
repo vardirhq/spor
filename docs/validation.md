@@ -6,8 +6,13 @@ Use a noncritical, safely prepared computer or household object. Record original
 ## Measurements
 Time from project open to saved photo; taps required; failed captures; readability in bright light; whether a second person can understand the record after a delay. Record device/API, build SHA, observed result and any failures.
 
-## Automated coverage targets
-Ordering and reverse order; legal status transitions; normalized annotation geometry; Room persistence/foreign keys; camera/storage errors; interrupted writes; archive round trips, missing/traversal/oversized archives; migration; manifest contains no INTERNET permission.
+## Automated coverage
+Unit tests cover lifecycle transitions and marker coordinates. An Android instrumentation test exercises Room ordering, checkpoint persistence across database reopen, markers and review. CI builds the debug APK, unit tests, instrumentation APK and lint; instrumentation execution and physical device validation are still required.
 
-## Current state
-Initial development. No device validation or release certification yet. Archive format is proposed. Update this section as implementation lands.
+## Current limitations
+- Initial vertical slice: project list, create, notes, single-photo steps, numbered markers, pause/resume, reverse review and project status transitions are implemented. No tested device build or physical workflow yet.
+- Archive import/export, multiple photos per step, project editing, insertion/reordering, photo zoom, richer annotations and component tracking are not implemented. The proposed archive format is not a compatibility promise.
+- Captures save immediately, while text/checkpoint changes require explicit Save. Failed dialog saves report errors, but unsaved drafts may need reentry. Missing photos currently share an unavailable/loading state.
+- Finalized orphan files are conservatively retained after ambiguous failures. Staging and orphan reconciliation, storage pressure UI, marker editing/removal, and robust interrupted-capture recovery remain open. Full originals stay unmodified.
+- No destructive database migrations; schema export and migration tests are required before schema changes. Android private data is removed on uninstall. Do not use this build for irreplaceable work until archive export/restore is implemented and verified.
+- Debug APK signing uses the runner's standard debug key; cross-run update compatibility is not guaranteed. Stable signing and reproducible installation need separate work.
