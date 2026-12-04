@@ -18,11 +18,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+      - name: Install Android 35 SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: gradle :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug --stacktrace
       - name: Check offline manifest
         run: |
-          if grep -R 'android.permission.INTERNET' app/build/intermediates/merged_manifests/debug; then
+          manifest=$(find app/build/intermediates/merged_manifests/debug -name AndroidManifest.xml -print -quit)
+          test -n "$manifest" && test -f "$manifest" || { echo 'Merged manifest missing'; exit 1; }
+          if grep -q 'android.permission.INTERNET' "$manifest"; then
             echo 'Unexpected INTERNET permission'
             exit 1
           fi
