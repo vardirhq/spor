@@ -51,7 +51,9 @@ jobs:
           script: |
             gradle :app:connectedDebugAndroidTest --stacktrace
             mkdir -p app/build/ui-preview
-            adb pull /sdcard/Android/data/no.vardir.spor/files/ui-preview/. app/build/ui-preview
+            adb pull /data/local/tmp/spor-projects.png app/build/ui-preview/projects.png
+            adb pull /data/local/tmp/spor-timeline.png app/build/ui-preview/timeline.png
+            adb pull /data/local/tmp/spor-review.png app/build/ui-preview/review.png
       - name: Upload instrumentation reports
         if: always()
         uses: actions/upload-artifact@v4

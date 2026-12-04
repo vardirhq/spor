@@ -1,6 +1,6 @@
 package no.vardir.spor
 
-import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class WorkshopUiTest {
@@ -70,15 +69,13 @@ class WorkshopUiTest {
     }
 
     private fun screenshot(name: String) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val directory = requireNotNull(instrumentation.targetContext.getExternalFilesDir("ui-preview"))
-        val screenshot = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-        try {
-            File(directory, "$name.png").outputStream().use {
-                check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
-            }
-        } finally {
-            screenshot.recycle()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val path = "/data/local/tmp/spor-$name.png"
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("screencap -p $path")).use {
+            it.readBytes()
+        }
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("ls -l $path")).use {
+            check(it.bufferedReader().readText().contains(path)) { "Screenshot was not written: $path" }
         }
     }
 }
