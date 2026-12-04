@@ -18,14 +18,8 @@ Unit tests cover lifecycle transitions and marker coordinates. Android instrumen
 
 ## Debug builds for device testing
 
-Install the `spor-debug` artifact from a successful **Android** workflow run on `main`. It uses the application ID `no.vardir.spor`, the workflow run number for the version code, and the same Spor Debug certificate used for the manually distributed builds. Its SHA-256 fingerprint is `a8ad7d41d59807ab9619df0c6951ac13b6d6cec54f26d1e13c9a1a3903eb7118`. Pull requests run Android checks using runner-signed APKs inside CI.
+Install the `spor-debug` artifact from a successful **Android** workflow run on `main`. It uses the application ID `no.vardir.spor` and the workflow run number for the version code. Every CI build, pull requests included, is signed with the public debug-only key in `app/debug-keystore.b64`, so each `spor-debug` APK installs as an update of the last and keeps the app's data. Its SHA-256 fingerprint is `6d059d180a411259fbff42f372066dbc85ceb0eba39565442e805d7aae06200a`; on `main` the workflow checks it before publishing the APK. No repository secret is needed.
 
-Set up CI once from a terminal authenticated to GitHub with permission to manage secrets on `vardirhq/spor`. Use the existing private `spor-debug-signing.p12` keystore:
+The key is public: anyone can sign an APK that installs over a `spor-debug` build. It is for test devices only and must never sign a release.
 
-```sh
-base64 < spor-debug-signing.p12 | tr -d '\n' | gh secret set SPOR_DEBUG_KEYSTORE_B64 --repo vardirhq/spor
-```
-
-Keep the keystore outside the repository. The workflow signs after tests, verifies the pinned fingerprint, and publishes the APK only if both succeed. Once the secret is set and the workflow is on `main`, a push to `main` or a manual run on `main` publishes the update.
-
-Earlier `spor-debug` artifacts used individual runner keys. If an older CI build contains work, keep that installation until its data can be exported or an update with its original signer is available. Uninstalling erases the app's private records.
+Builds signed with the earlier private Spor Debug certificate (`a8ad7d41…7118`) or with individual runner keys cannot be updated in place. Uninstall them once before installing a build signed with the public key; uninstalling erases the app's private records.
