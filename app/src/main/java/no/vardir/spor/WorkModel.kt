@@ -14,7 +14,9 @@ import java.io.File
 internal data class DraftResult(val id: String, val failure: String?)
 
 class WorkModel(app: Application) : AndroidViewModel(app) {
-    private val db = Room.databaseBuilder(app, WorkDatabase::class.java, "spor.db").build()
+    private val db = Room.databaseBuilder(app, WorkDatabase::class.java, "spor.db")
+        .addMigrations(MARKER_NOTES_MIGRATION)
+        .build()
     private val dao = db.work()
     private val captures = CaptureStore(File(app.filesDir, "originals"), dao)
     val projects = dao.projects()
@@ -94,6 +96,10 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
 
     fun review(id: String, checked: Boolean) = write { dao.markReviewed(id, checked) }
     fun marker(id: String, x: Float, y: Float) = write { dao.addMarker(id, x, y) }
+
+    fun editMarkerNote(id: String, note: String, draftId: String) = write(draftId) {
+        dao.editMarkerNote(id, note)
+    }
 
     fun stagingFile(): File = captures.stagingFile()
 

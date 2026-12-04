@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,7 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
              editable: Boolean, onEdit: () -> Unit) {
     val step = entry.step
     var annotating by remember(step.id) { mutableStateOf(false) }
+    var editingMarker by rememberSaveable(step.id) { mutableStateOf<String?>(null) }
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
     Row(
@@ -93,7 +96,7 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
                     } else if (state is PhotoPreview.Ready) {
                         val photo = state.bitmap
                         Box(Modifier.fillMaxWidth().aspectRatio(photo.width.toFloat() / photo.height)
-                            .clip(MaterialTheme.shapes.medium)) {
+                            .clip(MaterialTheme.shapes.medium).testTag("marker-photo")) {
                             Image(photo.asImageBitmap(), "Recorded original photo",
                                 Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
                             Canvas(Modifier.matchParentSize().pointerInput(annotating, editable, reverse) {
@@ -125,6 +128,12 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
                         if (annotating && editable && !reverse) Text("Tap the photo to place a marker.")
                     }
                 }
+                if (!annotating || reverse) {
+                    val markers = if (reverse) entry.markers.filter { it.note.isNotBlank() } else entry.markers
+                    if (markers.isNotEmpty()) {
+                        MarkerNotes(markers.sortedBy { it.number }, reverse, vm.busy) { editingMarker = it }
+                    }
+                }
                 if (step.notes.isNotBlank()) Text(step.notes, style = MaterialTheme.typography.bodyLarge)
                 if (reverse) {
                     Row(
@@ -140,6 +149,38 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
                     TextButton(onClick = onEdit) { Text("Edit step") }
                 }
             }
+        }
+    }
+    if (!reverse) {
+        entry.markers.find { it.id == editingMarker }?.let { marker ->
+            MarkerNoteDialog(marker, vm) { editingMarker = null }
+        }
+    }
+}
+
+@Composable
+private fun MarkerNotes(markers: List<Marker>, readOnly: Boolean, busy: Boolean, onEdit: (String) -> Unit) {
+    Text("Marker notes", style = MaterialTheme.typography.labelLarge)
+    markers.forEach { marker ->
+        val scheme = MaterialTheme.colorScheme
+        val label = "Marker ${marker.number}"
+        val details: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.Center) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text(marker.note.ifBlank { "Add note" }, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (readOnly) {
+            Surface(color = scheme.surfaceContainerLow, shape = MaterialTheme.shapes.small, content = details)
+        } else {
+            Surface(
+                onClick = { onEdit(marker.id) },
+                enabled = !busy,
+                color = scheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.small,
+                content = details
+            )
         }
     }
 }

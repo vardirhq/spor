@@ -32,6 +32,22 @@ internal fun EditDialog(
 }
 
 @Composable
+internal fun MarkerNoteDialog(marker: Marker, vm: WorkModel, onDismiss: () -> Unit) {
+    var note by rememberSaveable(marker.id) { mutableStateOf(marker.note) }
+    SaveDialog(
+        title = "Marker ${marker.number}",
+        saveLabel = "Save",
+        vm = vm,
+        valid = note.trim() != marker.note,
+        onDismiss = onDismiss,
+        submit = { draftId -> vm.editMarkerNote(marker.id, note, draftId) }
+    ) {
+        OutlinedTextField(note, { note = it }, label = { Text("Marker note") },
+            modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !vm.busy)
+    }
+}
+
+@Composable
 internal fun PauseDialog(
     project: Project,
     vm: WorkModel,
