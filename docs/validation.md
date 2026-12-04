@@ -15,4 +15,10 @@ Unit tests cover lifecycle transitions and marker coordinates. Android instrumen
 - Captures save immediately. Project details, notes, and checkpoints use explicit Save. A failed write keeps the draft open with its error so the user can retry. Unsaved drafts are transient. Missing and unreadable originals are reported on their timeline steps.
 - Spor automatically recovers finalized JPEGs with a pending record and an active project. Interrupted staging files and older originals without a project link are reported and retained. There is no app UI to inspect or manually reattach those files. Storage pressure UI and marker editing/removal remain open.
 - No destructive database migrations; schema export and migration tests are required before schema changes. Android private data is removed on uninstall. Do not use this build for irreplaceable work until archive export/restore is implemented and verified.
-- Debug APK signing uses the runner's standard debug key; cross-run update compatibility is not guaranteed. Stable signing and reproducible installation need separate work.
+## Debug builds for device testing
+
+Use the APK signed with the dedicated Spor Debug certificate for installs that should receive in-place updates. The application ID is `no.vardir.spor`. Keep the same signer for later builds and increase `versionCode` when publishing a new test version. The certificate SHA-256 fingerprint is `a8ad7d41d59807ab9619df0c6951ac13b6d6cec54f26d1e13c9a1a3903eb7118`.
+
+The standard CI artifact uses the runner's debug key. Re-sign the verified APK for device distribution with the private `spor-debug-signing.p12` keystore and the `spor-debug` alias, then use `apksigner verify --print-certs` to check the fingerprint above. Keep the keystore outside the repository. CI does not sign with the dedicated key.
+
+Android rejects in-place updates from differently signed builds. If an earlier CI build contains work, keep that installation until its data can be exported or an update is available with its original signer. Uninstalling erases the app's private records.
