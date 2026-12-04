@@ -32,6 +32,25 @@ internal fun EditDialog(
 }
 
 @Composable
+internal fun EditStepDialog(step: Step, vm: WorkModel, onDismiss: () -> Unit) {
+    var title by rememberSaveable(step.id) { mutableStateOf(step.title) }
+    var notes by rememberSaveable(step.id) { mutableStateOf(step.notes) }
+    var partsNote by rememberSaveable(step.id) { mutableStateOf(step.partsNote) }
+    val hasContent = step.photoName != null || title.isNotBlank() || notes.isNotBlank() || partsNote.isNotBlank()
+    SaveDialog("Edit step", "Save", vm, hasContent, onDismiss,
+        submit = { draftId -> vm.edit(step.id, title, notes, partsNote, draftId) }
+    ) {
+        OutlinedTextField(title, { title = it }, label = { Text("Title") },
+            modifier = Modifier.fillMaxWidth(), enabled = !vm.busy)
+        OutlinedTextField(notes, { notes = it }, label = { Text("Notes") },
+            modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !vm.busy)
+        OutlinedTextField(partsNote, { partsNote = it }, label = { Text("Parts note (optional)") },
+            placeholder = { Text("3 short screws in the blue cup") },
+            modifier = Modifier.fillMaxWidth(), enabled = !vm.busy)
+    }
+}
+
+@Composable
 internal fun MarkerNoteDialog(marker: Marker, vm: WorkModel, onDismiss: () -> Unit) {
     var note by rememberSaveable(marker.id) { mutableStateOf(marker.note) }
     SaveDialog(

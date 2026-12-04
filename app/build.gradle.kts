@@ -11,8 +11,8 @@ android {
         applicationId = "no.vardir.spor"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2-dev"
+        versionCode = 4
+        versionName = "0.1.3-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")

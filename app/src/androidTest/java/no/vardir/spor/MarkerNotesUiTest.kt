@@ -74,7 +74,7 @@ class MarkerNotesUiTest {
 
     private fun <T> withDatabase(action: (WorkDatabase) -> T): T {
         val db = Room.databaseBuilder(context, WorkDatabase::class.java, "spor.db")
-            .addMigrations(MARKER_NOTES_MIGRATION).build()
+            .addMigrations(MARKER_NOTES_MIGRATION, PARTS_NOTE_MIGRATION).build()
         try {
             return action(db)
         } finally {
