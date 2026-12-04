@@ -67,14 +67,12 @@ jobs:
             app/build/outputs/androidTest-results/connected/debug
             app/build/ui-preview
           if-no-files-found: ignore
-      - name: Sign update APK
+      - name: Check update APK certificate
         if: github.ref == 'refs/heads/main'
-        env:
-          SPOR_DEBUG_KEYSTORE_B64: ${{ secrets.SPOR_DEBUG_KEYSTORE_B64 }}
-        run: bash scripts/sign-debug-apk.sh app/build/outputs/apk/debug/app-debug.apk app/build/distribution/spor-debug.apk
+        run: bash scripts/check-debug-apk.sh app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
           name: spor-debug
-          path: app/build/distribution/spor-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
