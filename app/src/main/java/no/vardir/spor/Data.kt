@@ -1,6 +1,8 @@
 package no.vardir.spor
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -59,7 +61,8 @@ data class Marker(
     val stepId: String,
     val number: Int,
     val x: Float,
-    val y: Float
+    val y: Float,
+    @ColumnInfo(defaultValue = "''") val note: String = ""
 ) {
     init { require(x in 0f..1f && y in 0f..1f && number > 0) }
 }
@@ -84,6 +87,12 @@ abstract class WorkDao {
 
     @Query("SELECT * FROM Step WHERE id = :id")
     abstract suspend fun step(id: String): Step?
+
+    @Query("SELECT * FROM Marker WHERE id = :id")
+    abstract suspend fun marker(id: String): Marker?
+
+    @Query("UPDATE Marker SET note = :note WHERE id = :id")
+    abstract suspend fun updateMarkerNote(id: String, note: String)
 
     @Query("SELECT photoName FROM Step WHERE photoName IS NOT NULL")
     abstract suspend fun photoNames(): List<String>
@@ -161,6 +170,14 @@ abstract class WorkDao {
     }
 
     @Transaction
+    open suspend fun editMarkerNote(id: String, note: String) {
+        val marker = requireNotNull(marker(id))
+        val step = requireNotNull(step(marker.stepId))
+        updateMarkerNote(id, note.trim())
+        touch(step.projectId, now())
+    }
+
+    @Transaction
     open suspend fun changeStatus(id: String, target: Status, checkpoint: Checkpoint? = null) {
         val project = requireNotNull(project(id))
         check(Status.valueOf(project.status).permits(target)) { "Invalid project transition." }
@@ -182,7 +199,13 @@ data class Checkpoint(
     val problems: String = "", val storage: String = "", val precautions: String = ""
 )
 
-@Database(entities = [Project::class, Step::class, Marker::class], version = 1, exportSchema = false)
+internal val MARKER_NOTES_MIGRATION = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Marker ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+@Database(entities = [Project::class, Step::class, Marker::class], version = 2)
 abstract class WorkDatabase : RoomDatabase() {
     abstract fun work(): WorkDao
 }

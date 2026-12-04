@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -42,7 +43,7 @@ internal fun ColumnScope.WorkLogScreen(
     }
 
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth(),
+        Modifier.weight(1f).fillMaxWidth().testTag("work-log"),
         contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
