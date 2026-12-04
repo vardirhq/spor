@@ -22,7 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
-fun CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Unit) {
+fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val executor = remember(context) { ContextCompat.getMainExecutor(context) }

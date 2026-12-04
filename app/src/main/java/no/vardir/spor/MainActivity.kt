@@ -103,7 +103,7 @@ fun SporApp(vm: WorkModel = viewModel()) {
 }
 
 @Composable
-private fun Timeline(vm: WorkModel, project: Project, reverse: Boolean,
+private fun ColumnScope.Timeline(vm: WorkModel, project: Project, reverse: Boolean,
                      onCapture: () -> Unit, onReview: () -> Unit) {
     val flow = remember(project.id) { vm.steps(project.id) }
     val entries by flow.collectAsState(initial = emptyList())
