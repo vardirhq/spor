@@ -1,5 +1,6 @@
 package no.vardir.spor
 
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -18,8 +19,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
+
+private sealed interface PhotoPreview {
+    data object Loading : PhotoPreview
+    data object Unavailable : PhotoPreview
+    data class Ready(val bitmap: Bitmap) : PhotoPreview
+}
 
 @Composable
 fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
@@ -33,23 +41,30 @@ fun StepCard(vm: WorkModel, entry: RecordedStep, reverse: Boolean,
             Text(DateFormat.getDateTimeInstance().format(Date(step.capturedAt)),
                 style = MaterialTheme.typography.labelMedium)
             step.photoName?.let { name ->
-                var bitmap by remember(name) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                var preview by remember(name) { mutableStateOf<PhotoPreview>(PhotoPreview.Loading) }
                 LaunchedEffect(vm, name) {
-                    val preview = withContext(Dispatchers.IO) {
+                    preview = withContext(Dispatchers.IO) {
                         try {
-                            ImageDecoder.decodeBitmap(ImageDecoder.createSource(vm.photo(name))) { decoder, info, _ ->
+                            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(vm.photo(name))) { decoder, info, _ ->
                                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                                decoder.setTargetSampleSize(maxOf(1, (maxOf(info.size.width, info.size.height) + 1279) / 1280))
+                                val dimension = maxOf(info.size.width, info.size.height)
+                                decoder.setTargetSampleSize(1 + (dimension - 1) / 1280)
                             }
-                        } catch (_: java.io.IOException) {
-                            null
+                            PhotoPreview.Ready(bitmap)
+                        } catch (_: IOException) {
+                            PhotoPreview.Unavailable
+                        } catch (_: IllegalArgumentException) {
+                            PhotoPreview.Unavailable
                         }
                     }
-                    bitmap = preview
                 }
-                val photo = bitmap
-                if (photo == null) Text("Photo loading or unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
+                val state = preview
+                if (state == PhotoPreview.Loading) {
+                    Text("Loading photo…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (state == PhotoPreview.Unavailable) {
+                    Text("Original photo is missing or unreadable.", color = MaterialTheme.colorScheme.error)
+                } else if (state is PhotoPreview.Ready) {
+                    val photo = state.bitmap
                     Box(Modifier.fillMaxWidth().aspectRatio(photo.width.toFloat() / photo.height)) {
                         Image(photo.asImageBitmap(), "Recorded original photo",
                             Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)

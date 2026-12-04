@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 
 @Composable
 fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Unit) {
@@ -80,8 +81,9 @@ fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Uni
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 4.dp),
         onClick = {
             val ic = capture ?: return@Button
+            var temporary: File? = null
             try {
-                val staging = vm.stagingFile()
+                val staging = vm.stagingFile().also { temporary = it }
                 capturing = true
                 previewView.display?.let { ic.targetRotation = it.rotation }
                 ic.takePicture(ImageCapture.OutputFileOptions.Builder(staging).build(), executor,
@@ -97,6 +99,7 @@ fun ColumnScope.CameraScreen(vm: WorkModel, projectId: String, onExit: () -> Uni
                         }
                     })
             } catch (e: Exception) {
+                temporary?.delete()
                 capturing = false
                 vm.fail(e.message ?: "Could not capture photo.")
             }

@@ -85,6 +85,9 @@ abstract class WorkDao {
     @Query("SELECT * FROM Step WHERE id = :id")
     abstract suspend fun step(id: String): Step?
 
+    @Query("SELECT photoName FROM Step WHERE photoName IS NOT NULL")
+    abstract suspend fun photoNames(): List<String>
+
     @Query("SELECT COALESCE(MAX(ordinal), -1) + 1 FROM Step WHERE projectId = :projectId")
     abstract suspend fun nextOrdinal(projectId: String): Long
 
@@ -109,6 +112,18 @@ abstract class WorkDao {
             "Original condition" else step.title
         insertStep(step.copy(ordinal = ordinal, title = title))
         touch(step.projectId, now())
+    }
+
+    @Transaction
+    open suspend fun commitCapture(capture: Step) {
+        val existing = step(capture.id)
+        if (existing == null) {
+            append(capture)
+        } else {
+            check(existing.projectId == capture.projectId && existing.photoName == capture.photoName) {
+                "Pending capture conflicts with an existing step."
+            }
+        }
     }
 
     @Transaction

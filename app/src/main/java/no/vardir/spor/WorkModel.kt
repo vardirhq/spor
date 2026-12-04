@@ -1,7 +1,6 @@
 package no.vardir.spor
 
 import android.app.Application
-import android.graphics.ImageDecoder
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,18 +10,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.RandomAccessFile
 
 class WorkModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, WorkDatabase::class.java, "spor.db").build()
     private val dao = db.work()
-    private val originals = File(app.filesDir, "originals")
+    private val captures = CaptureStore(File(app.filesDir, "originals"), dao)
     val projects = dao.projects()
     fun steps(id: String) = dao.steps(id)
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    var recoveryNotice by mutableStateOf<String?>(null)
+        private set
+
+    init { write { reconcileCaptures() } }
+
+    fun dismissRecoveryNotice() { recoveryNotice = null }
+
+    private suspend fun reconcileCaptures() {
+        val report = captures.reconcile()
+        withContext(Dispatchers.Main) { recoveryNotice = report.message() }
+    }
 
     fun clearError() { error = null }
     fun fail(message: String) { error = message }
@@ -48,19 +58,14 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
     fun edit(id: String, title: String, notes: String) = write { dao.editStep(id, title, notes) }
     fun status(id: String, target: Status, checkpoint: Checkpoint? = null) = write {
         dao.changeStatus(id, target, checkpoint)
+        if (target == Status.ACTIVE) reconcileCaptures()
     }
     fun review(id: String, checked: Boolean) = write { dao.markReviewed(id, checked) }
     fun marker(id: String, x: Float, y: Float) = write { dao.addMarker(id, x, y) }
 
-    fun stagingFile(): File {
-        check(originals.isDirectory || originals.mkdirs()) { "Cannot open photo storage." }
-        return File.createTempFile("capture-", ".jpg.part", originals)
-    }
+    fun stagingFile(): File = captures.stagingFile()
 
-    fun photo(name: String): File {
-        require(name.matches(Regex("[a-f0-9-]{36}\\.jpg")))
-        return File(originals, name)
-    }
+    fun photo(name: String): File = captures.photo(name)
 
     fun savePhoto(projectId: String, staging: File, onSaved: () -> Unit) {
         if (busy) {
@@ -70,30 +75,13 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
         }
         busy = true
         viewModelScope.launch {
-            var destination: File? = null
             try {
-                withContext(Dispatchers.IO) {
-                    check(staging.length() > 0) { "Camera returned an empty photo." }
-                    val preview = ImageDecoder.decodeBitmap(ImageDecoder.createSource(staging)) { decoder, info, _ ->
-                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        decoder.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 256))
-                    }
-                    preview.recycle()
-                    RandomAccessFile(staging, "rw").use { it.fd.sync() }
-                    val name = newId() + ".jpg"
-                    val final = photo(name)
-                    check(!final.exists() && staging.renameTo(final)) { "Could not finalize photo." }
-                    destination = final
-                    dao.append(Step(projectId = projectId, photoName = name))
-                }
+                withContext(Dispatchers.IO) { captures.save(projectId, staging) }
                 onSaved()
             } catch (e: CancellationException) {
-                // A commit may have completed; preserve finalized data for reconciliation.
                 throw e
             } catch (e: Exception) {
-                // Preserve finalized originals even on ambiguous database failure.
-                error = (e.message ?: "Could not save photo.") +
-                    if (destination != null) " Original retained in private storage." else ""
+                fail(e.message ?: "Could not save photo.")
             } finally {
                 staging.delete()
                 busy = false

@@ -64,6 +64,14 @@ fun SporApp(vm: WorkModel = viewModel()) {
                     }
                 }
             }
+            vm.recoveryNotice?.let { message ->
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(message, Modifier.weight(1f))
+                        TextButton(onClick = vm::dismissRecoveryNotice) { Text("Dismiss") }
+                    }
+                }
+            }
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
                 project == null -> {
