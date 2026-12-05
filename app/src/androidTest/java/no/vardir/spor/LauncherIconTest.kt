@@ -16,7 +16,8 @@ class LauncherIconTest {
     @Test fun launcherIconIsSporsAdaptiveIcon() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val info = context.packageManager.getApplicationInfo(context.packageName, 0)
-        assertEquals(R.mipmap.ic_launcher, info.icon)
+        // Devices configured for round icons report roundIcon here.
+        assertTrue(info.icon == R.mipmap.ic_launcher || info.icon == R.mipmap.ic_launcher_round)
         val icon = context.packageManager.getApplicationIcon(info)
         assertTrue(icon is AdaptiveIconDrawable)
         assertNotNull((icon as AdaptiveIconDrawable).monochrome)
