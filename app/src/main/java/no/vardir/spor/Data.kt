@@ -86,6 +86,15 @@ abstract class WorkDao {
     @Query("SELECT * FROM Step WHERE projectId = :projectId ORDER BY ordinal, id")
     abstract fun steps(projectId: String): Flow<List<RecordedStep>>
 
+    @Transaction
+    @Query("SELECT * FROM Step WHERE projectId = :projectId ORDER BY ordinal, id")
+    abstract suspend fun recordedSteps(projectId: String): List<RecordedStep>
+
+    /** A consistent copy of one project for export. */
+    @Transaction
+    open suspend fun snapshot(projectId: String): ProjectSnapshot =
+        ProjectSnapshot(requireNotNull(project(projectId)) { "Project not found." }, recordedSteps(projectId))
+
     @Query("SELECT * FROM Step WHERE id = :id")
     abstract suspend fun step(id: String): Step?
 
