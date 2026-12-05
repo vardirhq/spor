@@ -40,6 +40,9 @@ internal fun ColumnScope.WorkLogScreen(
     val exportTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ARCHIVE_MIME)) { uri ->
         if (uri != null) vm.exportArchive(project.id, uri)
     }
+    val reportTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) vm.exportReport(project.id, uri)
+    }
 
     JournalNavigation(if (reverse) "Timeline" else "Projects", onBack = onBack) {
         if (!reverse) {
@@ -47,6 +50,13 @@ internal fun ColumnScope.WorkLogScreen(
                 onExport = {
                     try {
                         exportTarget.launch(archiveFileName(project.name))
+                    } catch (_: ActivityNotFoundException) {
+                        vm.fail("This device has no app for saving files.")
+                    }
+                },
+                onReport = {
+                    try {
+                        reportTarget.launch(reportFileName(project.name))
                     } catch (_: ActivityNotFoundException) {
                         vm.fail("This device has no app for saving files.")
                     }
@@ -177,6 +187,7 @@ private fun ProjectMenu(
     enabled: Boolean,
     onEdit: () -> Unit,
     onExport: () -> Unit,
+    onReport: () -> Unit,
     onStatus: (Status) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -187,6 +198,7 @@ private fun ProjectMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("Edit project") }, onClick = { expanded = false; onEdit() })
             DropdownMenuItem(text = { Text("Export archive") }, onClick = { expanded = false; onExport() })
+            DropdownMenuItem(text = { Text("Create PDF report") }, onClick = { expanded = false; onReport() })
             val transitions = when (status) {
                 Status.ACTIVE, Status.PAUSED -> listOf("Complete project" to Status.COMPLETED)
                 Status.COMPLETED -> listOf("Reopen project" to Status.ACTIVE, "Archive project" to Status.ARCHIVED)

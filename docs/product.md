@@ -16,7 +16,7 @@ Repair technicians and home users disassembling computers, electronics, furnitur
 - Components (after MVP): name, quantity, original and temporary locations, status and photos; lightweight, step-associated tracking.
 - Visual comparison (after MVP): side by side, before/after and manually aligned adjustable overlays.
 - Procedures (after MVP): create reusable templates from completed projects; ordered reference steps, photos, annotations, requirements and checklists; new executions are independent.
-- Portability: self-contained versioned archives, original-photo and structured metadata export, import/restore, later human-readable HTML/PDF.
+- Portability: self-contained versioned archives, original-photo and structured metadata export, import/restore, a human-readable PDF record of one project (a record of what was observed, never instructions), later HTML.
 
 ## UX
 Four principal areas: projects, timeline, capture/annotation and review. Use readable high-contrast screens, large touch targets, one-handed operation, automatic saving, explicit missing-media/error states, and no required connectivity. Do not demand a title for every shot.
