@@ -4,6 +4,7 @@ import android.graphics.ImageDecoder
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
 
 internal class CaptureStore(private val originals: File, private val dao: WorkDao) {
@@ -35,6 +36,36 @@ internal class CaptureStore(private val originals: File, private val dao: WorkDa
             throw e
         } catch (e: Exception) {
             throw IOException("Could not add the photo to the timeline. Spor retained the original for recovery.", e)
+        }
+    }
+
+    /**
+     * Imports an archive as a new, independent project. The archive is staged and fully validated under
+     * [stagingRoot], which must be on the same file system as the originals. Only then are its photos moved
+     * into the originals under fresh names and the project committed in one transaction.
+     */
+    suspend fun restore(input: InputStream, stagingRoot: File): RestoredProject {
+        val staging = File(stagingRoot, newId())
+        check(staging.mkdirs()) { "Could not prepare the import." }
+        try {
+            val restored = readArchive(input, staging, ::validatePhoto)
+            check(originals.isDirectory || originals.mkdirs()) { "Cannot open photo storage." }
+            val moved = mutableListOf<File>()
+            try {
+                for ((name, file) in restored.files) {
+                    val destination = photo(name)
+                    if (destination.exists() || !file.renameTo(destination)) error("Could not store an imported photo.")
+                    moved += destination
+                }
+                dao.restore(restored.project, restored.steps, restored.markers)
+            } catch (e: Throwable) {
+                // These copies were never part of a committed project. Existing originals are untouched.
+                moved.forEach { it.delete() }
+                throw e
+            }
+            return restored
+        } finally {
+            staging.deleteRecursively()
         }
     }
 

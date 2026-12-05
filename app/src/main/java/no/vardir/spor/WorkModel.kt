@@ -22,6 +22,8 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
         .build()
     private val dao = db.work()
     private val captures = CaptureStore(File(app.filesDir, "originals"), dao)
+    // Same file system as the originals, so validated photos can be moved into place.
+    private val importStaging = File(app.filesDir, "import-staging")
     val projects = dao.projects()
     fun steps(id: String) = dao.steps(id)
     var busy by mutableStateOf(false)
@@ -39,7 +41,13 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
     var notice by mutableStateOf<String?>(null)
         private set
 
-    init { write { reconcileCaptures() } }
+    init {
+        write {
+            // Left behind only if the process stopped mid-import; nothing in it was ever committed.
+            importStaging.deleteRecursively()
+            reconcileCaptures()
+        }
+    }
 
     fun dismissNotice() { notice = null }
 
@@ -125,8 +133,35 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
                     "The incomplete file was removed." else "An incomplete file may remain at the chosen location. Do not use it.", e)
             }
             withContext(Dispatchers.Main) {
-                notice = "Exported \"$name\" with its original photos. Keep the file somewhere other than this phone. " +
-                    "Spor cannot import archives yet."
+                notice = "Exported \"$name\" with its original photos. Keep the file somewhere other than this phone."
+            }
+        }
+    }
+
+    /** Restores an archive the user picked with the system file dialog as a new project. */
+    fun importArchive(source: Uri) {
+        if (busy) {
+            fail("Another save is in progress. Import the archive again when it finishes.")
+            return
+        }
+        val resolver = getApplication<Application>().contentResolver
+        write {
+            val restored = try {
+                val input = checkNotNull(resolver.openInputStream(source)) { "Could not open the chosen file." }
+                input.use { captures.restore(it, importStaging) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ArchiveException) {
+                throw IOException("${e.message} Your existing projects were not changed.", e)
+            } catch (e: Exception) {
+                throw IOException("Import failed: ${e.message ?: "Could not read the archive."} " +
+                    "Your existing projects were not changed.", e)
+            }
+            val photos = restored.files.size
+            withContext(Dispatchers.Main) {
+                notice = "Restored \"${restored.project.name}\" as a separate project with ${restored.steps.size} " +
+                    (if (restored.steps.size == 1) "step" else "steps") + " and $photos " +
+                    (if (photos == 1) "photo." else "photos.")
             }
         }
     }
