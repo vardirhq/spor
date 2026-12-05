@@ -196,7 +196,8 @@ internal class ReportRenderer(private val photo: (String) -> File) {
     // Timeline
 
     private fun timeline(steps: List<ReportStep>) {
-        ensure(80f)
+        // Keep the heading with the start of the first step.
+        ensure(26f + 40f + MIN_PHOTO_HEIGHT)
         canvas.drawText("Timeline", margin, y + 15f, sectionPaint)
         val count = if (steps.size == 1) "1 step" else "${steps.size} steps"
         canvas.drawText(count, margin + contentWidth - countPaint.measureText(count), y + 15f, countPaint)
@@ -212,11 +213,18 @@ internal class ReportRenderer(private val photo: (String) -> File) {
         val title = layout(step.title, stepTitlePaint, stepWidth)
         val bitmap = step.photoName?.let { decode(photo(it)) }
         bitmap?.let { bitmaps += it }
-        val photoSize = bitmap?.let { fit(it) }
+        var photoSize = bitmap?.let { fit(it) }
         val photoMissing = step.photoName != null && bitmap == null
-        // Keep the heading with the photo, or with the first lines of text.
-        val heading = title.height + 16f
-        ensure(heading + (photoSize?.second?.plus(10f) ?: 46f))
+        // Keep the heading with the photo, or with the first lines of text. Rather than leave a large gap,
+        // shrink a photo that almost fits to the space that is left.
+        val heading = title.height + 20f
+        val room = bottom - y - heading - 10f
+        val size = photoSize
+        if (size != null && size.second > room && y > top && room >= MIN_PHOTO_HEIGHT) {
+            photoSize = size.first * room / size.second to room
+        } else {
+            ensure(heading + (size?.second?.plus(10f) ?: 46f))
+        }
 
         chip(step.number.toString().padStart(2, '0'), margin, y + 1f, 18f, primaryContainer, stepNumberPaint, width = 30f)
         railTop = y + 24f
@@ -239,7 +247,7 @@ internal class ReportRenderer(private val photo: (String) -> File) {
     private fun fit(bitmap: Bitmap): Pair<Float, Float> {
         var width = stepWidth
         var height = width * bitmap.height / bitmap.width
-        val maxHeight = 320f
+        val maxHeight = 300f
         if (height > maxHeight) {
             width *= maxHeight / height
             height = maxHeight
@@ -453,5 +461,6 @@ internal class ReportRenderer(private val photo: (String) -> File) {
 
     private companion object {
         const val MAX_PHOTO_PIXELS = 1000
+        const val MIN_PHOTO_HEIGHT = 200f
     }
 }
