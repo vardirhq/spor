@@ -124,8 +124,7 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
     fun exportReport(projectId: String, target: Uri) = exportDocument(projectId, target, "report") { snapshot, out ->
         val time = now()
         val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-        val blocks = reportBlocks(snapshot, time) { format.format(Date(it)) }
-        ReportRenderer(captures::photo, "${snapshot.project.name} · Spor report").write(blocks, out)
+        ReportRenderer(captures::photo).write(projectReport(snapshot, time) { format.format(Date(it)) }, out)
         "Created a PDF report of \"${snapshot.project.name}\". It cannot be imported; use Export archive for a restorable copy."
     }
 

@@ -57,6 +57,7 @@ jobs:
             adb pull /data/local/tmp/spor-projects.png app/build/ui-preview/projects.png
             adb pull /data/local/tmp/spor-timeline.png app/build/ui-preview/timeline.png
             adb pull /data/local/tmp/spor-review.png app/build/ui-preview/review.png
+            adb pull /data/local/tmp/spor-report.pdf app/build/ui-preview/report.pdf
       - name: Upload instrumentation reports
         if: always()
         uses: actions/upload-artifact@v4
