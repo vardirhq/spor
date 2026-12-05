@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.text.DateFormat
+import java.util.Date
 
 internal data class DraftResult(val id: String, val failure: String?)
 
@@ -113,28 +115,44 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Writes a project archive to [target], a document the user just created with the system save dialog. */
-    fun exportArchive(projectId: String, target: Uri) {
+    fun exportArchive(projectId: String, target: Uri) = exportDocument(projectId, target, "archive") { snapshot, out ->
+        writeArchive(snapshot, captures::photo, out)
+        "Exported \"${snapshot.project.name}\" with its original photos. Keep the file somewhere other than this phone."
+    }
+
+    /** Writes a PDF report of a project to [target]. It is a readable record, not an archive that can be restored. */
+    fun exportReport(projectId: String, target: Uri) = exportDocument(projectId, target, "report") { snapshot, out ->
+        val time = now()
+        val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        val blocks = reportBlocks(snapshot, time) { format.format(Date(it)) }
+        ReportRenderer(captures::photo, "${snapshot.project.name} · Spor report").write(blocks, out)
+        "Created a PDF report of \"${snapshot.project.name}\". It cannot be imported; use Export archive for a restorable copy."
+    }
+
+    private fun exportDocument(
+        projectId: String,
+        target: Uri,
+        kind: String,
+        produce: (ProjectSnapshot, java.io.OutputStream) -> String
+    ) {
         val resolver = getApplication<Application>().contentResolver
         if (busy) {
             runCatching { DocumentsContract.deleteDocument(resolver, target) }
-            fail("Another save is in progress. Export the project again when it finishes.")
+            fail("Another save is in progress. Export the $kind again when it finishes.")
             return
         }
         write {
-            val name = try {
+            val message = try {
                 val snapshot = dao.snapshot(projectId)
                 val out = checkNotNull(resolver.openOutputStream(target, "wt")) { "Could not open the chosen file." }
-                out.use { writeArchive(snapshot, captures::photo, it) }
-                snapshot.project.name
+                out.use { produce(snapshot, it) }
             } catch (e: Throwable) {
                 val removed = runCatching { DocumentsContract.deleteDocument(resolver, target) }.getOrDefault(false)
                 if (e is CancellationException) throw e
-                throw IOException("Export failed: ${e.message ?: "Could not write the archive."} " + if (removed)
+                throw IOException("Export failed: ${e.message ?: "Could not write the $kind."} " + if (removed)
                     "The incomplete file was removed." else "An incomplete file may remain at the chosen location. Do not use it.", e)
             }
-            withContext(Dispatchers.Main) {
-                notice = "Exported \"$name\" with its original photos. Keep the file somewhere other than this phone."
-            }
+            withContext(Dispatchers.Main) { notice = message }
         }
     }
 
