@@ -1,10 +1,13 @@
 package no.vardir.spor
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,6 +35,10 @@ internal fun SporApp(vm: WorkModel = viewModel()) {
     var mode by rememberSaveable { mutableStateOf("timeline") }
     var create by rememberSaveable { mutableStateOf(false) }
     val project = projects?.find { it.id == selected }
+    // .spor has no registered MIME type, so any file can be picked; the importer validates it.
+    val importSource = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importArchive(uri)
+    }
     val back = {
         if (mode == "timeline") selected = null else mode = "timeline"
     }
@@ -48,6 +55,13 @@ internal fun SporApp(vm: WorkModel = viewModel()) {
                     }
                     project == null -> ProjectsScreen(
                         projects.orEmpty(), canCreate = !vm.busy, onCreate = { create = true },
+                        onImport = {
+                            try {
+                                importSource.launch(arrayOf("*/*"))
+                            } catch (_: ActivityNotFoundException) {
+                                vm.fail("This device has no app for opening files.")
+                            }
+                        },
                         onOpen = { selected = it; mode = "timeline" }
                     )
                     mode == "camera" -> CameraScreen(vm, project) { mode = "timeline" }

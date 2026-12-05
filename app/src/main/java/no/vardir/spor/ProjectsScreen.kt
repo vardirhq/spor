@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
@@ -22,6 +23,7 @@ internal fun ColumnScope.ProjectsScreen(
     projects: List<Project>,
     canCreate: Boolean,
     onCreate: () -> Unit,
+    onImport: () -> Unit,
     onOpen: (String) -> Unit
 ) {
     LazyColumn(
@@ -67,11 +69,17 @@ internal fun ColumnScope.ProjectsScreen(
     JournalActions {
         Button(
             onClick = onCreate, enabled = canCreate, shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            modifier = Modifier.weight(1.5f).heightIn(min = 56.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("New project")
+        }
+        OutlinedButton(
+            onClick = onImport, enabled = canCreate, shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+        ) {
+            Text("Import archive", textAlign = TextAlign.Center)
         }
     }
 }

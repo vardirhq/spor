@@ -133,6 +133,14 @@ abstract class WorkDao {
         touch(step.projectId, now())
     }
 
+    /** Commits a validated archive as a new project, all or nothing. */
+    @Transaction
+    open suspend fun restore(project: Project, steps: List<Step>, markers: List<Marker>) {
+        insertProject(project)
+        steps.forEach { insertStep(it) }
+        markers.forEach { insertMarker(it) }
+    }
+
     @Transaction
     open suspend fun createProject(draft: Project) {
         if (project(draft.id) == null) insertProject(draft)
