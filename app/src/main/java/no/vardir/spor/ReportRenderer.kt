@@ -63,6 +63,7 @@ internal class ReportRenderer(private val photo: (String) -> File, private val f
             finishPage()
             document.writeTo(out)
         } finally {
+            // Only now are the recorded pages written, so the photos can be released.
             page?.let { runCatching { document.finishPage(it) } }
             document.close()
             pageBitmaps.forEach { it.recycle() }
@@ -227,9 +228,7 @@ internal class ReportRenderer(private val photo: (String) -> File, private val f
         canvas.drawText(label, margin + contentWidth - mutedPaint.measureText(label), pageHeight - margin + 8f, mutedPaint)
         document.finishPage(current)
         page = null
-        // The finished page holds its own reference to each photo; release ours.
-        pageBitmaps.forEach { it.recycle() }
-        pageBitmaps.clear()
+        // Finished pages are only recorded: PdfDocument replays them in writeTo, so photos stay alive until then.
     }
 
     private companion object {
