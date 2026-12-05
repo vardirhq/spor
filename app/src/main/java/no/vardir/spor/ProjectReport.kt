@@ -4,52 +4,59 @@ internal const val REPORT_DISCLAIMER =
     "This report shows what was recorded in Spor. It is not repair or safety advice and does not prescribe how to " +
         "reverse the work. Follow the applicable repair and safety instructions."
 
-/** The content of a project report, in reading order. The renderer decides layout and page breaks. */
-internal sealed interface ReportBlock {
-    data class Title(val text: String) : ReportBlock
-    data class Heading(val text: String, val detail: String = "") : ReportBlock
-    data class StepHeading(val text: String, val time: String) : ReportBlock
-    data class Body(val text: String, val muted: Boolean = false) : ReportBlock
-    data class Field(val label: String, val value: String) : ReportBlock
-    data class Photo(val name: String, val markers: List<Marker>) : ReportBlock
-    data class Notice(val text: String) : ReportBlock
-}
+/** What a project report says, independent of layout. */
+internal data class ProjectReport(
+    val name: String,
+    val description: String,
+    val status: String,
+    val facts: List<Pair<String, String>>,
+    val checkpoint: List<Pair<String, String>>,
+    val steps: List<ReportStep>
+)
 
-internal fun reportBlocks(snapshot: ProjectSnapshot, generatedAt: Long, formatTime: (Long) -> String): List<ReportBlock> {
+internal data class ReportStep(
+    val number: Int,
+    val title: String,
+    val time: String,
+    val photoName: String?,
+    val markers: List<Marker>,
+    val notes: String,
+    val partsNote: String,
+    val reviewed: Boolean
+)
+
+internal fun projectReport(snapshot: ProjectSnapshot, generatedAt: Long, formatTime: (Long) -> String): ProjectReport {
     val project = snapshot.project
-    val blocks = mutableListOf<ReportBlock>(ReportBlock.Title(project.name))
-    if (project.description.isNotBlank()) blocks += ReportBlock.Body(project.description)
-    blocks += ReportBlock.Field("Status", Status.valueOf(project.status).name.lowercase().replaceFirstChar { it.uppercase() })
-    blocks += ReportBlock.Field("Started", formatTime(project.createdAt))
-    blocks += ReportBlock.Field("Last changed", formatTime(project.updatedAt))
-    blocks += ReportBlock.Field("Report created", formatTime(generatedAt))
-    blocks += ReportBlock.Notice(REPORT_DISCLAIMER)
-
-    val checkpoint = listOf(
-        "Next action" to project.nextAction, "Physical state" to project.physicalState,
-        "Last action" to project.lastAction, "Problems" to project.problems,
-        "Component storage" to project.storage, "Precautions" to project.precautions
-    ).filter { (_, value) -> value.isNotBlank() }
-    if (checkpoint.isNotEmpty()) {
-        blocks += ReportBlock.Heading("Last checkpoint")
-        checkpoint.forEach { (label, value) -> blocks += ReportBlock.Field(label, value) }
-    }
-
-    val steps = snapshot.steps
-    blocks += ReportBlock.Heading("Timeline", if (steps.size == 1) "1 step" else "${steps.size} steps")
-    if (steps.isEmpty()) blocks += ReportBlock.Body("No recorded steps.", muted = true)
-    steps.forEachIndexed { index, entry ->
+    val steps = snapshot.steps.mapIndexed { index, entry ->
         val step = entry.step
-        val title = step.title.ifBlank { if (step.photoName == null) "Note" else "Photo" }
-        blocks += ReportBlock.StepHeading("Step ${index + 1} · $title", formatTime(step.capturedAt))
-        val markers = entry.markers.sortedBy { it.number }
-        step.photoName?.let { blocks += ReportBlock.Photo(it, markers) }
-        markers.filter { it.note.isNotBlank() }.forEach { blocks += ReportBlock.Field("Marker ${it.number}", it.note) }
-        if (step.notes.isNotBlank()) blocks += ReportBlock.Body(step.notes)
-        if (step.partsNote.isNotBlank()) blocks += ReportBlock.Field("Parts", step.partsNote)
-        if (step.reviewed) blocks += ReportBlock.Body("Marked as reviewed in reverse review.", muted = true)
+        ReportStep(
+            number = index + 1,
+            title = step.title.ifBlank { if (step.photoName == null) "Note" else "Photo" },
+            time = formatTime(step.capturedAt),
+            photoName = step.photoName,
+            markers = entry.markers.sortedBy { it.number },
+            notes = step.notes.trim(),
+            partsNote = step.partsNote.trim(),
+            reviewed = step.reviewed
+        )
     }
-    return blocks
+    return ProjectReport(
+        name = project.name,
+        description = project.description.trim(),
+        status = Status.valueOf(project.status).name.lowercase().replaceFirstChar { it.uppercase() },
+        facts = listOf(
+            "Started" to formatTime(project.createdAt),
+            "Last changed" to formatTime(project.updatedAt),
+            "Steps" to steps.size.toString(),
+            "Report created" to formatTime(generatedAt)
+        ),
+        checkpoint = listOf(
+            "Next action" to project.nextAction, "Physical state" to project.physicalState,
+            "Last action" to project.lastAction, "Problems" to project.problems,
+            "Component storage" to project.storage, "Precautions" to project.precautions
+        ).map { (label, value) -> label to value.trim() }.filter { (_, value) -> value.isNotEmpty() },
+        steps = steps
+    )
 }
 
 /** A file name for the system save dialog, such as "Laptop hinge 2026-12-05.pdf". */
