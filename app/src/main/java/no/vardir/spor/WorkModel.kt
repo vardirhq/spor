@@ -1,6 +1,8 @@
 package no.vardir.spor
 
 import android.app.Application
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 internal data class DraftResult(val id: String, val failure: String?)
 
@@ -33,16 +36,16 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
         if (draftResult?.id == id) draftResult = null
     }
 
-    var recoveryNotice by mutableStateOf<String?>(null)
+    var notice by mutableStateOf<String?>(null)
         private set
 
     init { write { reconcileCaptures() } }
 
-    fun dismissRecoveryNotice() { recoveryNotice = null }
+    fun dismissNotice() { notice = null }
 
     private suspend fun reconcileCaptures() {
         val report = captures.reconcile()
-        withContext(Dispatchers.Main) { recoveryNotice = report.message() }
+        withContext(Dispatchers.Main) { notice = report.message() }
     }
 
     fun clearError() { error = null }
@@ -99,6 +102,33 @@ class WorkModel(app: Application) : AndroidViewModel(app) {
 
     fun editMarkerNote(id: String, note: String, draftId: String) = write(draftId) {
         dao.editMarkerNote(id, note)
+    }
+
+    /** Writes a project archive to [target], a document the user just created with the system save dialog. */
+    fun exportArchive(projectId: String, target: Uri) {
+        val resolver = getApplication<Application>().contentResolver
+        if (busy) {
+            runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            fail("Another save is in progress. Export the project again when it finishes.")
+            return
+        }
+        write {
+            val name = try {
+                val snapshot = dao.snapshot(projectId)
+                val out = checkNotNull(resolver.openOutputStream(target, "wt")) { "Could not open the chosen file." }
+                out.use { writeArchive(snapshot, captures::photo, it) }
+                snapshot.project.name
+            } catch (e: Throwable) {
+                val removed = runCatching { DocumentsContract.deleteDocument(resolver, target) }.getOrDefault(false)
+                if (e is CancellationException) throw e
+                throw IOException("Export failed: ${e.message ?: "Could not write the archive."} " + if (removed)
+                    "The incomplete file was removed." else "An incomplete file may remain at the chosen location. Do not use it.", e)
+            }
+            withContext(Dispatchers.Main) {
+                notice = "Exported \"$name\" with its original photos. Keep the file somewhere other than this phone. " +
+                    "Spor cannot import archives yet."
+            }
+        }
     }
 
     fun stagingFile(): File = captures.stagingFile()

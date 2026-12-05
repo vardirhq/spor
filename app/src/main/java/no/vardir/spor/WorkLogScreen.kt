@@ -1,5 +1,8 @@
 package no.vardir.spor
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,10 +37,20 @@ internal fun ColumnScope.WorkLogScreen(
     val active = status == Status.ACTIVE
     val editable = active && !vm.busy
     val recorded = entries.orEmpty()
+    val exportTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ARCHIVE_MIME)) { uri ->
+        if (uri != null) vm.exportArchive(project.id, uri)
+    }
 
     JournalNavigation(if (reverse) "Timeline" else "Projects", onBack = onBack) {
         if (!reverse) {
             ProjectMenu(status, enabled = !vm.busy, onEdit = { editProject = true },
+                onExport = {
+                    try {
+                        exportTarget.launch(archiveFileName(project.name))
+                    } catch (_: ActivityNotFoundException) {
+                        vm.fail("This device has no app for saving files.")
+                    }
+                },
                 onStatus = { vm.status(project.id, it) })
         }
     }
@@ -159,7 +172,13 @@ private fun ProjectHeading(project: Project, status: Status, canPause: Boolean, 
 }
 
 @Composable
-private fun ProjectMenu(status: Status, enabled: Boolean, onEdit: () -> Unit, onStatus: (Status) -> Unit) {
+private fun ProjectMenu(
+    status: Status,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onExport: () -> Unit,
+    onStatus: (Status) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }, enabled = enabled) {
@@ -167,6 +186,7 @@ private fun ProjectMenu(status: Status, enabled: Boolean, onEdit: () -> Unit, on
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("Edit project") }, onClick = { expanded = false; onEdit() })
+            DropdownMenuItem(text = { Text("Export archive") }, onClick = { expanded = false; onExport() })
             val transitions = when (status) {
                 Status.ACTIVE, Status.PAUSED -> listOf("Complete project" to Status.COMPLETED)
                 Status.COMPLETED -> listOf("Reopen project" to Status.ACTIVE, "Archive project" to Status.ARCHIVED)

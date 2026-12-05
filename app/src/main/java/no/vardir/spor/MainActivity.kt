@@ -40,7 +40,7 @@ internal fun SporApp(vm: WorkModel = viewModel()) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()) {
                 vm.error?.let { Notice(it, isError = true, onDismiss = vm::clearError) }
-                vm.recoveryNotice?.let { Notice(it, isError = false, onDismiss = vm::dismissRecoveryNotice) }
+                vm.notice?.let { Notice(it, isError = false, onDismiss = vm::dismissNotice) }
                 if (vm.busy && mode != "camera") LinearProgressIndicator(Modifier.fillMaxWidth())
                 when {
                     projects == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
