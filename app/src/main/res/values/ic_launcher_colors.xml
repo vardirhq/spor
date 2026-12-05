@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- JournalGreen and JournalLime from SporTheme.kt. -->
+    <color name="ic_launcher_background">#FF18372D</color>
+    <color name="ic_launcher_mark">#FFCDE98D</color>
+</resources>
