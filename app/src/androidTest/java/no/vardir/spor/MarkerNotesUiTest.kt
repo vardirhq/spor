@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,6 +50,11 @@ class MarkerNotesUiTest {
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun placesNumbersImmediatelyAndAddsNotesLater() {
+        // The app checks its photo storage when it starts and keeps editing controls, such as
+        // "Add numbered marker", hidden until that finishes. On a slow emulator this can take a while.
+        val activity = compose.activity
+        val vm = compose.runOnUiThread { ViewModelProvider(activity)[WorkModel::class.java] }
+        await("the startup photo check to finish", 30_000) { !vm.busy }
         click(project.name)
         click("Add numbered marker", scroll = true)
 
@@ -89,7 +95,17 @@ class MarkerNotesUiTest {
         target.performClick()
     }
 
-    private fun await(label: String) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().size == 1 }
+    private fun await(label: String) = await("\"$label\" to appear once") {
+        compose.onAllNodesWithText(label).fetchSemanticsNodes().size == 1
+    }
+
+    /** Waits for [condition] and, if it never holds, logs the screen so the failure can be diagnosed. */
+    private fun await(what: String, timeout: Long = 10_000, condition: () -> Boolean) {
+        try {
+            compose.waitUntil(timeout, condition)
+        } catch (e: ComposeTimeoutException) {
+            compose.onRoot(useUnmergedTree = true).printToLog("MarkerNotesUiTest")
+            throw AssertionError("Timed out after $timeout ms waiting for $what. The screen is in logcat under MarkerNotesUiTest.", e)
+        }
     }
 }
